@@ -1,0 +1,1007 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KSR Onsite — Registration &amp; Badging</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.js"></script>
+<style>
+:root{
+  --ink:#12151c; --ink-800:#1b202b; --ink-700:#262c3a;
+  --paper:#f6f4ee; --paper-dim:#ece8dc;
+  --brass:#c9a35c; --brass-bright:#e0bd7c;
+  --signal:#46a89a; --danger:#c96a5c;
+  --slate:#8890a0; --slate-dark:#4c5364;
+  --line:rgba(246,244,238,0.12);
+  --font-display:"Georgia",serif; --font-body:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif; --font-mono:"SFMono-Regular",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;}
+body{margin:0;background:var(--ink);color:var(--paper);font-family:var(--font-body);line-height:1.5;}
+h1,h2,h3{font-family:var(--font-display);font-weight:600;margin:0 0 6px;}
+p{margin:0 0 10px;color:var(--slate);}
+button,input,select,textarea{font-family:inherit;}
+.wrap{max-width:1220px;margin:0 auto;padding:0 24px;}
+
+header.top{position:sticky;top:0;z-index:30;background:rgba(18,21,28,0.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:12px 24px;max-width:1220px;margin:0 auto;flex-wrap:wrap;gap:10px;}
+.brand{font-family:var(--font-mono);font-size:0.9rem;display:flex;align-items:baseline;gap:6px;}
+.brand b{font-family:var(--font-display);font-size:1.15rem;}
+.brand span{color:var(--brass);}
+.conn-dot{width:8px;height:8px;border-radius:50%;background:var(--signal);display:inline-block;margin-right:6px;}
+.conn-dot.off{background:var(--danger);}
+.event-switch{display:flex;align-items:center;gap:8px;}
+.event-switch select{background:var(--ink-700);border:1px solid var(--line);border-radius:5px;padding:8px 10px;color:var(--paper);font-size:0.82rem;max-width:220px;}
+nav.tabs{display:flex;gap:4px;flex-wrap:wrap;}
+nav.tabs button{background:transparent;border:1px solid transparent;color:var(--slate);padding:9px 13px;border-radius:5px;font-size:0.84rem;cursor:pointer;transition:all .15s ease;}
+nav.tabs button:hover{color:var(--paper);}
+nav.tabs button.active{background:var(--ink-800);color:var(--brass-bright);border-color:var(--line);}
+.event-pill{font-family:var(--font-mono);font-size:0.7rem;letter-spacing:.04em;color:var(--brass-bright);background:var(--ink-800);border:1px solid var(--line);padding:5px 10px;border-radius:20px;}
+
+main{padding:28px 0 80px;}
+.card{background:var(--ink-800);border:1px solid var(--line);border-radius:10px;padding:24px;}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;}
+@media(max-width:800px){.grid2,.grid3,.grid4{grid-template-columns:1fr 1fr;}}
+@media(max-width:520px){.grid2,.grid3,.grid4{grid-template-columns:1fr;}}
+
+.stat{background:var(--ink-800);border:1px solid var(--line);border-radius:10px;padding:20px;}
+.stat b{display:block;font-family:var(--font-display);font-size:1.9rem;color:var(--brass-bright);}
+.stat span{font-size:0.8rem;color:var(--slate);}
+
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px;}
+.field label{font-family:var(--font-mono);font-size:0.68rem;letter-spacing:.06em;text-transform:uppercase;color:var(--slate);}
+.field input,.field select,.field textarea{background:var(--ink-700);border:1px solid var(--line);border-radius:5px;padding:11px 12px;color:var(--paper);font-size:0.94rem;}
+.field input:focus,.field select:focus{outline:2px solid var(--brass);outline-offset:1px;}
+.field .hint{font-size:0.74rem;color:var(--slate);margin-top:2px;}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:11px 18px;border-radius:5px;font-size:0.88rem;font-weight:600;border:1px solid transparent;cursor:pointer;transition:transform .12s ease,background .12s ease;}
+.btn:hover{transform:translateY(-1px);}
+.btn-brass{background:var(--brass);color:var(--ink);}
+.btn-brass:hover{background:var(--brass-bright);}
+.btn-ghost{background:transparent;color:var(--paper);border-color:var(--line);}
+.btn-ghost:hover{border-color:var(--brass);}
+.btn-ghost.on{background:var(--ink-700);border-color:var(--brass);color:var(--brass-bright);}
+.btn-danger{background:transparent;color:var(--danger);border-color:rgba(201,106,92,0.4);}
+.btn-block{width:100%;}
+.btn-sm{padding:6px 11px;font-size:0.78rem;}
+.btn:disabled{opacity:0.45;cursor:not-allowed;transform:none;}
+
+table{width:100%;border-collapse:collapse;font-size:0.88rem;}
+th,td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--line);}
+th{font-family:var(--font-mono);font-size:0.66rem;letter-spacing:.06em;text-transform:uppercase;color:var(--slate);font-weight:500;}
+tr:hover td{background:rgba(255,255,255,0.02);}
+.pill{display:inline-block;padding:3px 9px;border-radius:20px;font-size:0.72rem;font-weight:600;margin-right:4px;}
+.pill-in{background:rgba(70,168,154,0.15);color:var(--signal);}
+.pill-pending{background:rgba(136,144,160,0.15);color:var(--slate);}
+.pill-printed{background:rgba(90,140,220,0.16);color:#7ea8f0;}
+.cat{display:inline-block;padding:2px 8px;border-radius:3px;font-size:0.68rem;font-family:var(--font-mono);text-transform:uppercase;letter-spacing:.04em;}
+
+.eyebrow{font-family:var(--font-mono);font-size:0.68rem;letter-spacing:.12em;text-transform:uppercase;color:var(--brass);display:flex;align-items:center;gap:8px;margin-bottom:14px;}
+.eyebrow::before{content:"";width:18px;height:1px;background:var(--brass);}
+
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink-700);border:1px solid var(--brass);color:var(--paper);padding:12px 20px;border-radius:8px;font-size:0.88rem;z-index:100;box-shadow:0 10px 30px rgba(0,0,0,0.4);}
+
+.badge{position:relative;width:290px;background:var(--paper);color:var(--ink);border-radius:8px;padding:20px 20px 22px;box-shadow:0 20px 50px -15px rgba(0,0,0,0.5);margin:0 auto;}
+.badge::before{content:"";position:absolute;top:-11px;left:50%;transform:translateX(-50%);width:56px;height:18px;border:2px solid var(--paper);border-bottom:none;border-radius:8px 8px 0 0;opacity:.9;}
+.badge-top{display:flex;justify-content:space-between;font-size:0.6rem;letter-spacing:.08em;text-transform:uppercase;color:var(--slate-dark);margin-bottom:10px;padding-top:6px;}
+.badge-name{font-family:var(--font-display);font-size:1.3rem;margin:0 0 2px;color:var(--ink);}
+.badge-role{font-size:0.74rem;color:var(--slate-dark);margin-bottom:14px;}
+.badge-qr{display:flex;justify-content:center;background:#fff;padding:10px;border-radius:6px;margin-bottom:10px;}
+.badge-id{text-align:center;font-family:var(--font-mono);font-size:0.72rem;color:var(--slate-dark);letter-spacing:.05em;}
+
+.split{display:grid;grid-template-columns:1.1fr 0.9fr;gap:24px;align-items:start;}
+@media(max-width:800px){.split{grid-template-columns:1fr;}}
+
+.scan-box{position:relative;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center;}
+.scan-box video{width:100%;height:100%;object-fit:cover;}
+.scan-frame{position:absolute;inset:15%;border:2px solid var(--brass-bright);border-radius:10px;pointer-events:none;box-shadow:0 0 0 999px rgba(0,0,0,0.35);}
+.scan-msg{padding:16px;text-align:center;color:var(--slate);font-size:0.85rem;}
+.scan-result{border-radius:10px;padding:20px;text-align:center;}
+.scan-result.ok{background:rgba(70,168,154,0.12);border:1px solid var(--signal);}
+.scan-result.err{background:rgba(201,106,92,0.12);border:1px solid var(--danger);}
+.scan-result.dup{background:rgba(201,163,92,0.12);border:1px solid var(--brass);}
+
+.search-row{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;align-items:center;}
+.search-row input,.search-row select{background:var(--ink-700);border:1px solid var(--line);border-radius:5px;padding:9px 12px;color:var(--paper);font-size:0.88rem;}
+.search-row input{flex:1;min-width:200px;}
+
+.event-card{border:1px solid var(--line);border-radius:10px;padding:20px;margin-bottom:14px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-start;}
+.event-card.active{border-color:var(--brass);background:var(--ink-700);}
+.status-pill{font-size:0.68rem;padding:3px 9px;border-radius:20px;font-family:var(--font-mono);text-transform:uppercase;letter-spacing:.05em;}
+.status-published{background:rgba(70,168,154,0.15);color:var(--signal);}
+.status-draft{background:rgba(136,144,160,0.15);color:var(--slate);}
+
+.hidden{display:none !important;}
+.muted{color:var(--slate);font-size:0.85rem;}
+.divider{height:1px;background:var(--line);margin:20px 0;}
+.small{font-size:0.78rem;color:var(--slate);}
+code{background:var(--ink-700);padding:1px 6px;border-radius:3px;font-size:0.82rem;}
+
+#print-zone{display:none;}
+@media print{
+  body *{visibility:hidden;}
+  #print-zone, #print-zone *{visibility:visible;}
+  #print-zone{display:block;position:absolute;top:0;left:0;width:100%;}
+  .print-badge{page-break-inside:avoid;display:inline-block;margin:14px;}
+}
+
+.setup-card{max-width:640px;margin:60px auto;}
+.setup-card ol{padding-left:20px;}
+.setup-card li{margin-bottom:10px;color:var(--paper);}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="topbar">
+    <div class="brand"><span class="conn-dot" id="conn-dot"></span><b>KSR</b><span>·</span>Onsite</div>
+    <div class="event-switch">
+      <select id="event-select"><option value="">No events yet</option></select>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="events" class="active">Events</button>
+      <button data-tab="dashboard">Dashboard</button>
+      <button data-tab="prereg">Pre-Registration</button>
+      <button data-tab="onsite">Onsite Registration</button>
+      <button data-tab="scan">Scan &amp; Check-in</button>
+      <button data-tab="print">Badges</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap" id="app-main"></main>
+<div id="print-zone"></div>
+<div id="toast-host"></div>
+
+<script>
+/* =====================================================
+   SUPABASE CONFIG — fill these in from your Supabase
+   project's Settings → API page, then re-upload this file.
+   ===================================================== */
+const SUPABASE_URL = 'https://dkggekmtulajnlwlbufu.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_N3h0u1mgmCc_6CAW_bMoyw_I0l_Iewy';
+
+/* ================= constants ================= */
+const PALETTE = [
+  {bg:'rgba(70,168,154,0.15)', fg:'#46a89a'},
+  {bg:'rgba(201,163,92,0.18)', fg:'#c9a35c'},
+  {bg:'rgba(139,111,209,0.18)', fg:'#b09bf0'},
+  {bg:'rgba(224,189,124,0.18)', fg:'#e0bd7c'},
+  {bg:'rgba(136,144,160,0.18)', fg:'#8890a0'},
+  {bg:'rgba(201,106,92,0.15)', fg:'#c96a5c'},
+  {bg:'rgba(90,140,220,0.16)', fg:'#7ea8f0'},
+  {bg:'rgba(210,120,170,0.16)', fg:'#e08fc0'},
+];
+const FALLBACK_CAT = {bg:'rgba(136,144,160,0.15)', fg:'#8890a0'};
+const DEFAULT_CATEGORIES = 'Delegate, Speaker, Exhibitor, Sponsor, Press, Staff';
+
+/* ================= state ================= */
+let sb = null;
+let events = [];
+let attendees = [];
+let currentEventId = null;
+let currentTab = 'events';
+let scanStream = null, scanRAF = null;
+let lastScan = { code:null, time:0 };
+let printSelection = new Set();
+let batchMode = false;
+let pendingCsvRows = [];
+let editingEventId = null;
+let refreshTimer = null;
+
+/* ================= supabase mapping ================= */
+function rowToEvent(r){
+  return { id:r.id, name:r.name, code:r.code, startDate:r.start_date, endDate:r.end_date, venue:r.venue, status:r.status, categories:r.categories||[], createdAt:r.created_at };
+}
+function eventToRow(ev){
+  return { name:ev.name, code:ev.code, start_date: ev.startDate||null, end_date: ev.endDate||null, venue: ev.venue||null, status: ev.status, categories: ev.categories };
+}
+function rowToAttendee(r){
+  return { id:r.id, eventId:r.event_id, badgeId:r.badge_id, name:r.name, org:r.org, email:r.email, phone:r.phone, category:r.category, source:r.source, checkedIn:r.checked_in, checkInTime:r.check_in_time, printed:r.printed, printedAt:r.printed_at, registeredAt:r.registered_at };
+}
+function attendeeToRow(a){
+  return { event_id:a.eventId, badge_id:a.badgeId, name:a.name, org:a.org||null, email:a.email||null, phone:a.phone||null, category:a.category, source:a.source, checked_in:a.checkedIn, check_in_time:a.checkInTime, printed:a.printed, printed_at:a.printedAt, registered_at:a.registeredAt };
+}
+
+async function loadEvents(){
+  const {data,error} = await sb.from('events').select('*').order('created_at',{ascending:true});
+  if(error){ toast('Failed to load events: '+error.message,'err'); setConn(false); return; }
+  events = (data||[]).map(rowToEvent);
+  setConn(true);
+}
+async function loadAttendees(){
+  const {data,error} = await sb.from('attendees').select('*').order('registered_at',{ascending:true});
+  if(error){ toast('Failed to load attendees: '+error.message,'err'); setConn(false); return; }
+  attendees = (data||[]).map(rowToAttendee);
+  setConn(true);
+}
+async function insertEventRemote(ev){
+  const {data,error} = await sb.from('events').insert(eventToRow(ev)).select().single();
+  if(error){ toast('Could not create event: '+error.message,'err'); return null; }
+  return rowToEvent(data);
+}
+async function updateEventRemote(ev){
+  const {error} = await sb.from('events').update(eventToRow(ev)).eq('id', ev.id);
+  if(error){ toast('Could not update event: '+error.message,'err'); }
+}
+async function insertAttendeeRemote(a){
+  const {data,error} = await sb.from('attendees').insert(attendeeToRow(a)).select().single();
+  if(error){ toast('Could not save attendee: '+error.message,'err'); return null; }
+  return rowToAttendee(data);
+}
+async function insertAttendeesRemoteBulk(list){
+  const {data,error} = await sb.from('attendees').insert(list.map(attendeeToRow)).select();
+  if(error){ toast('Bulk import failed: '+error.message,'err'); return []; }
+  return (data||[]).map(rowToAttendee);
+}
+async function updateAttendeeRemote(a){
+  const {error} = await sb.from('attendees').update({
+    checked_in:a.checkedIn, check_in_time:a.checkInTime, printed:a.printed, printed_at:a.printedAt
+  }).eq('id', a.id);
+  if(error){ toast('Could not update: '+error.message,'err'); }
+}
+function setConn(ok){
+  const dot = document.getElementById('conn-dot');
+  if(dot) dot.classList.toggle('off', !ok);
+}
+
+/* ================= realtime sync across stations ================= */
+function subscribeRealtime(){
+  sb.channel('ksr-onsite-changes')
+    .on('postgres_changes', {event:'*', schema:'public', table:'attendees'}, ()=> scheduleRefresh())
+    .on('postgres_changes', {event:'*', schema:'public', table:'events'}, ()=> scheduleRefresh(true))
+    .subscribe();
+}
+function scheduleRefresh(includeEvents){
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(async ()=>{
+    if(includeEvents) await loadEvents();
+    await loadAttendees();
+    if(['dashboard','print','scan'].includes(currentTab)) render();
+  }, 500);
+}
+
+/* ================= helpers ================= */
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function fmtTime(iso){ if(!iso) return '—'; const d=new Date(iso); return d.toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}); }
+function fmtDate(iso){ if(!iso) return '—'; const d=new Date(iso+'T00:00:00'); return d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}); }
+function toast(msg,kind){
+  const host = document.getElementById('toast-host');
+  const el = document.createElement('div'); el.className='toast';
+  if(kind==='err') el.style.borderColor='var(--danger)';
+  el.textContent = msg; host.appendChild(el);
+  setTimeout(()=>el.remove(), 3500);
+}
+function getCurrentEvent(){ return events.find(e=>e.id===currentEventId) || null; }
+function eventAttendees(eventId){ return attendees.filter(a=>a.eventId===(eventId||currentEventId)); }
+function getCategoryColor(event, name){
+  if(!event) return FALLBACK_CAT;
+  const c = event.categories.find(c=>c.name.toLowerCase()===String(name||'').toLowerCase());
+  return c ? c.color : FALLBACK_CAT;
+}
+function parseCategoriesInput(str){
+  const names = str.split(',').map(s=>s.trim()).filter(Boolean);
+  const seen = new Set(); const out = [];
+  names.forEach(n=>{ const key=n.toLowerCase(); if(seen.has(key)) return; seen.add(key); out.push({name:n, color: PALETTE[out.length % PALETTE.length]}); });
+  return out;
+}
+function nextBadgeCode(event){
+  const count = attendees.filter(a=>a.eventId===event.id).length + 1;
+  return `${event.code}-${String(count).padStart(4,'0')}`;
+}
+function findAttendeeInEvent(code, eventId){
+  const c = String(code).trim().toLowerCase();
+  return attendees.find(a => a.eventId===eventId && (a.id===code.trim() || a.badgeId.toLowerCase()===c));
+}
+
+/* ================= nav ================= */
+document.getElementById('tabs').addEventListener('click', e=>{
+  const btn = e.target.closest('button[data-tab]');
+  if(!btn) return;
+  if(btn.dataset.tab!=='events' && !currentEventId){ toast('Select or create an event first','err'); setTab('events'); return; }
+  setTab(btn.dataset.tab);
+});
+document.getElementById('event-select').addEventListener('change', e=>{
+  currentEventId = e.target.value || null;
+  try{ localStorage.setItem('ksr_active_event', currentEventId||''); }catch(e){}
+  render();
+});
+function setTab(tab){
+  currentTab = tab;
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
+  stopScan();
+  render();
+}
+function refreshEventSelect(){
+  const sel = document.getElementById('event-select');
+  if(events.length===0){ sel.innerHTML = '<option value="">No events yet</option>'; sel.disabled = true; return; }
+  sel.disabled = false;
+  sel.innerHTML = events.map(ev=>`<option value="${ev.id}" ${ev.id===currentEventId?'selected':''}>${esc(ev.name)} (${esc(ev.code)})</option>`).join('');
+}
+
+/* ================= render router ================= */
+function render(){
+  refreshEventSelect();
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('active', b.dataset.tab===currentTab));
+  const main = document.getElementById('app-main');
+  if(currentTab==='events') main.innerHTML = viewEvents();
+  else if(!currentEventId) main.innerHTML = `<div class="card"><p>Select or create an event first.</p><button class="btn btn-brass" onclick="setTab('events')">Go to Events</button></div>`;
+  else if(currentTab==='dashboard') main.innerHTML = viewDashboard();
+  else if(currentTab==='prereg') main.innerHTML = viewPrereg();
+  else if(currentTab==='onsite') main.innerHTML = viewOnsite();
+  else if(currentTab==='scan') main.innerHTML = viewScan();
+  else if(currentTab==='print') main.innerHTML = viewPrint();
+  bindTabEvents();
+}
+
+/* ================= EVENTS TAB ================= */
+function viewEvents(){
+  const formOpen = editingEventId !== null;
+  const editing = formOpen && editingEventId !== 'new' ? events.find(e=>e.id===editingEventId) : null;
+  return `
+    <div class="eyebrow">Multi-event console</div>
+    <h1 style="margin-bottom:6px;">Events</h1>
+    <p style="max-width:60ch;margin-bottom:22px;">Every conference, exhibition or wedding you run lives here as its own event, with its own registration categories and badge numbering. Data is stored in Supabase, so every device sees the same live list.</p>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
+      <span class="muted">${events.length} event${events.length===1?'':'s'}</span>
+      <button class="btn btn-brass btn-sm" id="new-event-btn">+ New event</button>
+    </div>
+    ${formOpen ? eventFormMarkup(editing) : ''}
+    <div id="events-list">
+      ${events.length===0 ? '<div class="card"><p class="muted" style="text-align:center;padding:20px 0;">No events yet — create your first one above.</p></div>' : events.slice().reverse().map(ev=>eventCardMarkup(ev)).join('')}
+    </div>
+  `;
+}
+function eventFormMarkup(ev){
+  const isNew = !ev;
+  return `
+    <div class="card" style="margin-bottom:20px;">
+      <h3>${isNew ? 'New event' : 'Edit event'}</h3>
+      <form id="event-form">
+        <div class="grid2">
+          <div class="field"><label for="ev-name">Event name *</label><input id="ev-name" required value="${esc(ev?.name||'')}" placeholder="FEHMICON 2026"></div>
+          <div class="field"><label for="ev-code">Badge code prefix *</label><input id="ev-code" required maxlength="10" value="${esc(ev?.code||'')}" placeholder="FEHMI" style="text-transform:uppercase;"></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label for="ev-start">Start date</label><input id="ev-start" type="date" value="${esc(ev?.startDate||'')}"></div>
+          <div class="field"><label for="ev-end">End date</label><input id="ev-end" type="date" value="${esc(ev?.endDate||'')}"></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label for="ev-venue">Venue</label><input id="ev-venue" value="${esc(ev?.venue||'')}" placeholder="Hall / city"></div>
+          <div class="field"><label for="ev-status">Status</label>
+            <select id="ev-status"><option value="draft" ${ev?.status==='draft'?'selected':''}>Draft</option><option value="published" ${ev?.status==='published'||!ev?'selected':''}>Published</option></select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="ev-categories">Registration categories</label>
+          <input id="ev-categories" value="${esc(ev ? ev.categories.map(c=>c.name).join(', ') : DEFAULT_CATEGORIES)}">
+          <div class="hint">Comma-separated. Editing this list re-colors categories but existing attendee records keep their category name.</div>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:6px;">
+          <button type="submit" class="btn btn-brass">${isNew?'Create event':'Save changes'}</button>
+          <button type="button" class="btn btn-ghost" id="cancel-event-form">Cancel</button>
+        </div>
+      </form>
+    </div>
+  `;
+}
+function eventCardMarkup(ev){
+  const list = eventAttendees(ev.id);
+  const checkedIn = list.filter(a=>a.checkedIn).length;
+  const isActive = ev.id === currentEventId;
+  return `
+    <div class="event-card ${isActive?'active':''}">
+      <div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap;">
+          <h3 style="margin:0;">${esc(ev.name)}</h3>
+          <span class="status-pill ${ev.status==='published'?'status-published':'status-draft'}">${esc(ev.status)}</span>
+          ${isActive ? '<span class="event-pill">active</span>' : ''}
+        </div>
+        <p class="small">${fmtDate(ev.startDate)} – ${fmtDate(ev.endDate)} ${ev.venue?'· '+esc(ev.venue):''}</p>
+        <p class="small">Badge format <code>${esc(ev.code)}-XXXX</code> · ${list.length} registered · ${checkedIn} checked in</p>
+        <div style="margin-top:8px;">
+          ${ev.categories.map(c=>`<span class="cat" style="background:${c.color.bg};color:${c.color.fg};">${esc(c.name)}</span>`).join(' ')}
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;min-width:120px;">
+        <button class="btn btn-ghost btn-sm" data-action="select-event" data-id="${ev.id}">${isActive?'Selected':'Switch to this'}</button>
+        <button class="btn btn-ghost btn-sm" data-action="edit-event" data-id="${ev.id}">Edit</button>
+      </div>
+    </div>
+  `;
+}
+function bindEventsEvents(){
+  const newBtn = document.getElementById('new-event-btn');
+  if(newBtn) newBtn.addEventListener('click', ()=>{ editingEventId='new'; render(); scrollTo(0,0); });
+  const cancelBtn = document.getElementById('cancel-event-form');
+  if(cancelBtn) cancelBtn.addEventListener('click', ()=>{ editingEventId=null; render(); });
+  const form = document.getElementById('event-form');
+  if(form) form.addEventListener('submit', async e=>{
+    e.preventDefault();
+    const name = document.getElementById('ev-name').value.trim();
+    const code = document.getElementById('ev-code').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+    if(!name || !code){ toast('Name and code are required','err'); return; }
+    const startDate = document.getElementById('ev-start').value;
+    const endDate = document.getElementById('ev-end').value;
+    const venue = document.getElementById('ev-venue').value.trim();
+    const status = document.getElementById('ev-status').value;
+    const categories = parseCategoriesInput(document.getElementById('ev-categories').value);
+    if(categories.length===0){ toast('Add at least one category','err'); return; }
+    const codeTaken = events.some(ev=>ev.code===code && ev.id!==editingEventId);
+    if(codeTaken){ toast('That badge code prefix is already used by another event','err'); return; }
+
+    if(editingEventId==='new'){
+      const created = await insertEventRemote({ name, code, startDate, endDate, venue, status, categories });
+      if(!created) return;
+      events.push(created);
+      currentEventId = created.id;
+      try{ localStorage.setItem('ksr_active_event', currentEventId); }catch(e){}
+      toast(`Event "${name}" created`);
+    } else {
+      const ev = events.find(x=>x.id===editingEventId);
+      Object.assign(ev, { name, code, startDate, endDate, venue, status, categories });
+      await updateEventRemote(ev);
+      toast('Event updated');
+    }
+    editingEventId = null;
+    render();
+  });
+  document.querySelectorAll('[data-action="select-event"]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{ currentEventId = btn.dataset.id; try{ localStorage.setItem('ksr_active_event', currentEventId); }catch(e){} render(); toast('Switched event'); });
+  });
+  document.querySelectorAll('[data-action="edit-event"]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{ editingEventId = btn.dataset.id; render(); scrollTo(0,0); });
+  });
+}
+
+/* ================= DASHBOARD ================= */
+function viewDashboard(){
+  const event = getCurrentEvent();
+  const list = eventAttendees();
+  const total = list.length;
+  const checkedIn = list.filter(a=>a.checkedIn).length;
+  const printed = list.filter(a=>a.printed).length;
+  const pending = total - checkedIn;
+
+  const breakdown = event.categories.map(cat=>{
+    const catList = list.filter(a=>a.category.toLowerCase()===cat.name.toLowerCase());
+    return { name:cat.name, color:cat.color, total:catList.length, checkedIn:catList.filter(a=>a.checkedIn).length, printed:catList.filter(a=>a.printed).length };
+  });
+  const knownNames = new Set(event.categories.map(c=>c.name.toLowerCase()));
+  const uncategorized = list.filter(a=>!knownNames.has(a.category.toLowerCase()));
+  if(uncategorized.length) breakdown.push({ name:'Uncategorized', color:FALLBACK_CAT, total:uncategorized.length, checkedIn:uncategorized.filter(a=>a.checkedIn).length, printed:uncategorized.filter(a=>a.printed).length });
+
+  return `
+    <div class="eyebrow">${esc(event.name)} · ${esc(event.code)}</div>
+    <h1 style="margin-bottom:22px;">Dashboard</h1>
+    <div class="grid4" style="margin-bottom:24px;">
+      <div class="stat"><b>${total}</b><span>Total registered</span></div>
+      <div class="stat"><b>${checkedIn}</b><span>Checked in</span></div>
+      <div class="stat"><b>${printed}</b><span>Badges printed</span></div>
+      <div class="stat"><b>${pending}</b><span>Not yet arrived</span></div>
+    </div>
+    <div class="card" style="margin-bottom:24px;">
+      <h3 style="margin-bottom:14px;">Category breakdown</h3>
+      <table><thead><tr><th>Category</th><th>Total</th><th>Checked-in</th><th>Printed</th></tr></thead>
+      <tbody>${breakdown.map(b=>`<tr><td><span class="cat" style="background:${b.color.bg};color:${b.color.fg};">${esc(b.name)}</span></td><td>${b.total}</td><td>${b.checkedIn}</td><td>${b.printed}</td></tr>`).join('')}</tbody></table>
+    </div>
+    <div class="card">
+      <div class="search-row">
+        <input id="dash-search" type="text" placeholder="Search name, org, email, badge ID...">
+        <select id="dash-cat-filter"><option value="">All categories</option>${event.categories.map(c=>`<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('')}</select>
+        <select id="dash-status-filter"><option value="">All statuses</option><option value="in">Checked in</option><option value="pending">Pending</option></select>
+      </div>
+      <div id="dash-table-host">${renderAttendeeTable(list)}</div>
+    </div>
+  `;
+}
+function renderAttendeeTable(list){
+  const event = getCurrentEvent();
+  if(list.length===0) return `<p class="muted" style="text-align:center;padding:30px 0;">No attendees yet for this event.</p>`;
+  const rows = list.slice().reverse().map(a=>{
+    const cc = getCategoryColor(event, a.category);
+    return `<tr>
+      <td><b>${esc(a.name)}</b><div class="small">${esc(a.email||'—')}</div></td>
+      <td>${esc(a.org||'—')}</td>
+      <td><span class="cat" style="background:${cc.bg};color:${cc.fg};">${esc(a.category)}</span></td>
+      <td style="font-family:var(--font-mono);font-size:0.8rem;">${esc(a.badgeId)}</td>
+      <td>${a.checkedIn?`<span class="pill pill-in">Checked in</span>`:`<span class="pill pill-pending">Pending</span>`}${a.printed?`<span class="pill pill-printed">Printed</span>`:``}</td>
+      <td style="white-space:nowrap;">
+        <button class="btn btn-ghost btn-sm" data-action="toggle-checkin" data-id="${a.id}">${a.checkedIn?'Undo':'Check in'}</button>
+        <button class="btn btn-ghost btn-sm" data-action="print-one" data-id="${a.id}">Badge</button>
+      </td>
+    </tr>`;
+  }).join('');
+  return `<table><thead><tr><th>Attendee</th><th>Organization</th><th>Category</th><th>Badge ID</th><th>Status</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+/* ================= PRE-REGISTRATION ================= */
+function viewPrereg(){
+  const event = getCurrentEvent();
+  return `
+    <div class="eyebrow">${esc(event.name)} · Bulk import</div>
+    <h1 style="margin-bottom:6px;">Pre-Registration Upload</h1>
+    <p style="max-width:60ch;margin-bottom:24px;">Upload a CSV with columns <b>name, org, email, phone, category</b> (header row required; only <b>name</b> is mandatory). Category values should match this event's categories, or rows will default to <b>${esc(event.categories[0].name)}</b>.</p>
+    <div class="split">
+      <div class="card">
+        <div class="field"><label for="csv-file">CSV file</label><input id="csv-file" type="file" accept=".csv,text/csv"></div>
+        <button class="btn btn-ghost btn-sm" id="download-sample">Download sample CSV</button>
+        <div class="divider"></div>
+        <div id="csv-preview"><p class="muted">No file loaded yet.</p></div>
+      </div>
+      <div class="card">
+        <h3>This event's categories</h3>
+        <p class="small">CSV rows with a category not in this list default to <b>${esc(event.categories[0].name)}</b>.</p>
+        <div style="margin-top:10px;">${event.categories.map(c=>`<span class="cat" style="background:${c.color.bg};color:${c.color.fg};">${esc(c.name)}</span>`).join(' ')}</div>
+        <div class="divider"></div>
+        <h3>Expected columns</h3>
+        <table style="font-size:0.8rem;"><tbody>
+          <tr><td><code>name</code></td><td class="muted">required</td></tr>
+          <tr><td><code>org</code></td><td class="muted">optional</td></tr>
+          <tr><td><code>email</code></td><td class="muted">optional, used to skip duplicates</td></tr>
+          <tr><td><code>phone</code></td><td class="muted">optional</td></tr>
+          <tr><td><code>category</code></td><td class="muted">optional</td></tr>
+        </tbody></table>
+      </div>
+    </div>
+  `;
+}
+function bindPreregEvents(){
+  const fileInput = document.getElementById('csv-file');
+  if(fileInput){
+    fileInput.addEventListener('change', e=>{
+      const file = e.target.files[0];
+      if(!file) return;
+      Papa.parse(file, {
+        header:true, skipEmptyLines:true,
+        complete: results => {
+          const rows = results.data.map(r=>{
+            const norm = {}; Object.keys(r).forEach(k=> norm[k.trim().toLowerCase()] = (r[k]||'').trim()); return norm;
+          }).filter(r=>r.name);
+          pendingCsvRows = rows;
+          renderCsvPreview(rows);
+        },
+        error: ()=> toast('Could not parse CSV','err')
+      });
+    });
+  }
+  const sampleBtn = document.getElementById('download-sample');
+  if(sampleBtn){
+    sampleBtn.addEventListener('click', ()=>{
+      const event = getCurrentEvent();
+      const cat1 = event.categories[0]?.name || 'Delegate';
+      const cat2 = event.categories[1]?.name || cat1;
+      const csv = `name,org,email,phone,category\nDr. Ananya Rao,AIIMS Delhi,ananya.rao@example.com,9876543210,${cat2}\nRahul Mehta,MedTech Devices Ltd,rahul.mehta@example.com,9812345678,${cat1}\n`;
+      const blob = new Blob([csv], {type:'text/csv'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href=url; a.download=`${event.code}-sample-registrations.csv`; a.click();
+      URL.revokeObjectURL(url);
+    });
+  }
+}
+function renderCsvPreview(rows){
+  const host = document.getElementById('csv-preview');
+  if(rows.length===0){ host.innerHTML = `<p class="muted">No valid rows found — make sure there is a <b>name</b> column.</p>`; return; }
+  const existingEmails = new Set(eventAttendees().map(a=>a.email.toLowerCase()).filter(Boolean));
+  const dupes = rows.filter(r=>r.email && existingEmails.has(r.email.toLowerCase())).length;
+  const preview = rows.slice(0,6).map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(r.org||'—')}</td><td>${esc(r.email||'—')}</td><td>${esc(r.category||'—')}</td></tr>`).join('');
+  host.innerHTML = `
+    <p><b>${rows.length}</b> row${rows.length===1?'':'s'} found${dupes?`, <span style="color:var(--brass-bright);">${dupes} look like duplicates by email</span>`:''}.</p>
+    <table style="font-size:0.82rem;margin-bottom:14px;"><thead><tr><th>Name</th><th>Org</th><th>Email</th><th>Category</th></tr></thead><tbody>${preview}</tbody></table>
+    ${rows.length>6?`<p class="small">…and ${rows.length-6} more</p>`:''}
+    <button class="btn btn-brass" id="confirm-import">Import ${rows.length} attendees</button>
+  `;
+  document.getElementById('confirm-import').addEventListener('click', importCsvRows);
+}
+async function importCsvRows(){
+  const event = getCurrentEvent();
+  const knownCats = new Map(event.categories.map(c=>[c.name.toLowerCase(), c.name]));
+  const existingEmails = new Set(eventAttendees().map(a=>a.email.toLowerCase()).filter(Boolean));
+  let skipped = 0;
+  const nowIso = new Date().toISOString();
+  let running = attendees.filter(a=>a.eventId===event.id).length;
+  const toInsert = [];
+  pendingCsvRows.forEach(r=>{
+    if(r.email && existingEmails.has(r.email.toLowerCase())){ skipped++; return; }
+    running++;
+    const catName = knownCats.get((r.category||'').toLowerCase()) || event.categories[0].name;
+    toInsert.push({
+      eventId: event.id, badgeId: `${event.code}-${String(running).padStart(4,'0')}`,
+      name:(r.name||'Unnamed Guest').trim(), org:(r.org||'').trim(), email:(r.email||'').trim(), phone:(r.phone||'').trim(),
+      category: catName, source:'pre', checkedIn:false, checkInTime:null, printed:false, printedAt:null, registeredAt:nowIso
+    });
+    if(r.email) existingEmails.add(r.email.toLowerCase());
+  });
+  const inserted = await insertAttendeesRemoteBulk(toInsert);
+  attendees.push(...inserted);
+  pendingCsvRows = [];
+  toast(`Imported ${inserted.length} attendee${inserted.length===1?'':'s'}${skipped?`, skipped ${skipped} duplicate${skipped===1?'':'s'}`:''}`);
+  setTab('dashboard');
+}
+
+/* ================= ONSITE REGISTRATION ================= */
+function viewOnsite(){
+  const event = getCurrentEvent();
+  return `
+    <div class="eyebrow">${esc(event.name)} · Walk-in guest</div>
+    <h1 style="margin-bottom:6px;">Onsite Registration</h1>
+    <p style="max-width:60ch;margin-bottom:24px;">Register a walk-in attendee and print their badge immediately.</p>
+    <div class="split">
+      <div class="card">
+        <form id="onsite-form">
+          <div class="grid2">
+            <div class="field"><label for="on-name">Full name *</label><input id="on-name" required placeholder="Jane Doe"></div>
+            <div class="field"><label for="on-org">Organization</label><input id="on-org" placeholder="Company / hospital"></div>
+          </div>
+          <div class="grid2">
+            <div class="field"><label for="on-email">Email</label><input id="on-email" type="email" placeholder="jane@example.com"></div>
+            <div class="field"><label for="on-phone">Phone</label><input id="on-phone" type="tel" placeholder="+91 98xxx xxxxx"></div>
+          </div>
+          <div class="field"><label for="on-cat">Category</label><select id="on-cat">${event.categories.map(c=>`<option>${esc(c.name)}</option>`).join('')}</select></div>
+          <button type="submit" class="btn btn-brass btn-block">Register &amp; generate badge</button>
+        </form>
+      </div>
+      <div>
+        <div id="onsite-badge-host" class="card" style="min-height:340px;display:flex;align-items:center;justify-content:center;">
+          <p class="muted">Badge will appear here after registration.</p>
+        </div>
+      </div>
+    </div>
+  `;
+}
+function bindOnsiteEvents(){
+  const form = document.getElementById('onsite-form');
+  if(!form) return;
+  form.addEventListener('submit', async e=>{
+    e.preventDefault();
+    const name = document.getElementById('on-name').value.trim();
+    if(!name){ toast('Name is required','err'); return; }
+    const event = getCurrentEvent();
+    const draft = {
+      eventId: event.id, badgeId: nextBadgeCode(event),
+      name, org: document.getElementById('on-org').value.trim(), email: document.getElementById('on-email').value.trim(),
+      phone: document.getElementById('on-phone').value.trim(), category: document.getElementById('on-cat').value,
+      source:'onsite', checkedIn:false, checkInTime:null, printed:false, printedAt:null, registeredAt:new Date().toISOString()
+    };
+    const a = await insertAttendeeRemote(draft);
+    if(!a) return;
+    attendees.push(a);
+    toast(`Registered ${a.name} — badge ${a.badgeId}`);
+    const host = document.getElementById('onsite-badge-host');
+    host.innerHTML = `<div>${badgeMarkup(a)}<div style="display:flex;gap:10px;margin-top:18px;justify-content:center;">
+      <button class="btn btn-brass btn-sm" data-action="print-one" data-id="${a.id}">Print this badge</button>
+      <button class="btn btn-ghost btn-sm" id="reg-another">Register another</button>
+    </div></div>`;
+    renderQrInto(host.querySelector('.badge-qr'), a.id);
+    document.getElementById('reg-another').addEventListener('click', ()=>{ form.reset(); host.innerHTML='<p class="muted">Badge will appear here after registration.</p>'; });
+    bindRowActions();
+  });
+}
+
+/* ================= BADGE MARKUP ================= */
+function badgeMarkup(a){
+  const event = events.find(e=>e.id===a.eventId);
+  const cc = getCategoryColor(event, a.category);
+  return `
+    <div class="badge">
+      <div class="badge-top"><span>${esc(event?.code||'KSR')}</span><span>${esc(a.badgeId)}</span></div>
+      <div class="badge-name">${esc(a.name)}</div>
+      <div class="badge-role">${esc(a.org || 'Guest')}</div>
+      <div class="badge-qr" data-qr-for="${a.id}"></div>
+      <div class="badge-id">${esc(a.id)}</div>
+      <div style="text-align:center;margin-top:10px;"><span class="cat" style="background:${cc.bg};color:${cc.fg};">${esc(a.category)}</span></div>
+    </div>
+  `;
+}
+function renderQrInto(el, text){
+  if(!el) return;
+  el.innerHTML = '';
+  try{ new QRCode(el, { text:text, width:120, height:120, correctLevel: QRCode.CorrectLevel.M }); }
+  catch(e){ el.innerHTML = '<span style="color:#900;font-size:0.7rem;">QR error</span>'; }
+}
+
+/* ================= SCAN & CHECK-IN ================= */
+function viewScan(){
+  const event = getCurrentEvent();
+  return `
+    <div class="eyebrow">${esc(event.name)} · Entrance checkpoint</div>
+    <h1 style="margin-bottom:6px;">Scan &amp; Check-in</h1>
+    <p style="max-width:60ch;margin-bottom:24px;">Scan a badge's QR code with the camera, capture a photo of it, or type the badge ID manually.</p>
+    <div class="split">
+      <div class="card">
+        <div class="scan-box" id="scan-box"><div class="scan-msg">Camera not started</div></div>
+        <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;">
+          <button class="btn btn-brass" id="scan-start">Start camera scan</button>
+          <button class="btn btn-ghost hidden" id="scan-stop">Stop camera</button>
+        </div>
+        <div class="divider"></div>
+        <div class="field"><label for="scan-photo">Or scan from a photo</label><input id="scan-photo" type="file" accept="image/*" capture="environment"></div>
+        <div class="divider"></div>
+        <div class="field">
+          <label for="scan-manual">Or enter badge ID manually</label>
+          <div style="display:flex;gap:8px;">
+            <input id="scan-manual" placeholder="e.g. ${esc(event.code)}-0001" style="flex:1;">
+            <button class="btn btn-ghost" id="scan-manual-btn">Check in</button>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div id="scan-result-host" class="card" style="min-height:200px;display:flex;align-items:center;justify-content:center;">
+          <p class="muted">Scan results will appear here.</p>
+        </div>
+      </div>
+    </div>
+  `;
+}
+function bindScanEvents(){
+  const startBtn = document.getElementById('scan-start');
+  const stopBtn = document.getElementById('scan-stop');
+  if(startBtn) startBtn.addEventListener('click', startScan);
+  if(stopBtn) stopBtn.addEventListener('click', stopScan);
+  const photoInput = document.getElementById('scan-photo');
+  if(photoInput) photoInput.addEventListener('change', handlePhotoScan);
+  const manualBtn = document.getElementById('scan-manual-btn');
+  if(manualBtn) manualBtn.addEventListener('click', ()=>{ const val = document.getElementById('scan-manual').value; if(val.trim()) processScanCode(val.trim(), true); });
+  const manualInput = document.getElementById('scan-manual');
+  if(manualInput) manualInput.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); if(manualInput.value.trim()) processScanCode(manualInput.value.trim(), true); } });
+}
+async function startScan(){
+  const box = document.getElementById('scan-box');
+  try{ scanStream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:'environment' } }); }
+  catch(e){ box.innerHTML = `<div class="scan-msg">Camera access unavailable (${esc(e.name||'error')}). Use "scan from photo" or manual entry below instead.</div>`; return; }
+  box.innerHTML = `<video id="scan-video" autoplay playsinline muted></video><div class="scan-frame"></div>`;
+  const video = document.getElementById('scan-video');
+  video.srcObject = scanStream;
+  document.getElementById('scan-start').classList.add('hidden');
+  document.getElementById('scan-stop').classList.remove('hidden');
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d', { willReadFrequently:true });
+  function tick(){
+    if(!scanStream) return;
+    if(video.readyState === video.HAVE_ENOUGH_DATA){
+      canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+      ctx.drawImage(video,0,0,canvas.width,canvas.height);
+      const imgData = ctx.getImageData(0,0,canvas.width,canvas.height);
+      const code = jsQR(imgData.data, imgData.width, imgData.height);
+      if(code && code.data) processScanCode(code.data, false);
+    }
+    scanRAF = requestAnimationFrame(tick);
+  }
+  scanRAF = requestAnimationFrame(tick);
+}
+function stopScan(){
+  if(scanRAF) cancelAnimationFrame(scanRAF);
+  scanRAF = null;
+  if(scanStream){ scanStream.getTracks().forEach(t=>t.stop()); scanStream=null; }
+  const box = document.getElementById('scan-box');
+  if(box) box.innerHTML = `<div class="scan-msg">Camera not started</div>`;
+  const startBtn = document.getElementById('scan-start');
+  const stopBtn = document.getElementById('scan-stop');
+  if(startBtn) startBtn.classList.remove('hidden');
+  if(stopBtn) stopBtn.classList.add('hidden');
+}
+function handlePhotoScan(e){
+  const file = e.target.files[0];
+  if(!file) return;
+  const img = new Image();
+  img.onload = ()=>{
+    const canvas = document.createElement('canvas');
+    canvas.width = img.width; canvas.height = img.height;
+    const ctx = canvas.getContext('2d'); ctx.drawImage(img,0,0);
+    const imgData = ctx.getImageData(0,0,canvas.width,canvas.height);
+    const code = jsQR(imgData.data, imgData.width, imgData.height);
+    if(code && code.data) processScanCode(code.data, true);
+    else renderScanResult(null, 'No QR code found in that photo — try a clearer, closer shot.');
+  };
+  img.src = URL.createObjectURL(file);
+}
+async function processScanCode(code, isManual){
+  const now = Date.now();
+  if(!isManual && code===lastScan.code && (now-lastScan.time)<3000) return;
+  lastScan = { code, time: now };
+  const a = findAttendeeInEvent(code, currentEventId);
+  if(!a){ renderScanResult(null, `No attendee in this event matches code "${esc(code)}".`); return; }
+  if(a.checkedIn){ renderScanResult(a, null, 'dup'); return; }
+  a.checkedIn = true; a.checkInTime = new Date().toISOString();
+  await updateAttendeeRemote(a);
+  renderScanResult(a, null, 'ok');
+  const manualInput = document.getElementById('scan-manual');
+  if(manualInput) manualInput.value = '';
+}
+function renderScanResult(a, errMsg, kind){
+  const host = document.getElementById('scan-result-host');
+  if(!host) return;
+  if(errMsg){ host.innerHTML = `<div class="scan-result err" style="width:100%;"><h3 style="color:var(--danger);">Not found</h3><p>${esc(errMsg)}</p></div>`; return; }
+  const event = getCurrentEvent();
+  const cc = getCategoryColor(event, a.category);
+  if(kind==='dup'){
+    host.innerHTML = `<div class="scan-result dup" style="width:100%;"><h3 style="color:var(--brass-bright);">Already checked in</h3><p><b>${esc(a.name)}</b> — ${esc(a.org||'')}</p><p class="small">Checked in at ${fmtTime(a.checkInTime)}</p></div>`;
+    return;
+  }
+  host.innerHTML = `<div class="scan-result ok" style="width:100%;">
+    <h3 style="color:var(--signal);">✓ Checked in</h3>
+    <p style="font-size:1.1rem;color:var(--paper);"><b>${esc(a.name)}</b></p>
+    <p>${esc(a.org||'')}</p>
+    <span class="cat" style="background:${cc.bg};color:${cc.fg};">${esc(a.category)}</span>
+    <p class="small" style="margin-top:10px;">Badge ${esc(a.badgeId)} · ${fmtTime(a.checkInTime)}</p>
+  </div>`;
+}
+
+/* ================= PRINT / BADGES ================= */
+function viewPrint(){
+  const event = getCurrentEvent();
+  const list = eventAttendees();
+  return `
+    <div class="eyebrow">${esc(event.name)} · Badge printing</div>
+    <h1 style="margin-bottom:6px;">Badges</h1>
+    <p style="max-width:60ch;margin-bottom:24px;">Search any field, then print a single badge or switch on Batch Mode to print several at once.</p>
+    <div class="card">
+      <div class="search-row">
+        <input id="print-search" type="text" placeholder="Search any field (name, email, badge ID, org)...">
+        <button class="btn btn-ghost btn-sm ${batchMode?'on':''}" id="batch-toggle">${batchMode?'Batch Mode: On':'Batch Mode: Off'}</button>
+      </div>
+      <div id="print-batch-bar" class="${batchMode?'':'hidden'}" style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;align-items:center;">
+        <button class="btn btn-ghost btn-sm" id="select-all-print">Select all</button>
+        <button class="btn btn-ghost btn-sm" id="select-none-print">Clear</button>
+        <button class="btn btn-ghost btn-sm" id="select-pending-print">Select unprinted</button>
+        <span style="flex:1;"></span>
+        <button class="btn btn-brass" id="do-print-batch" ${list.length===0?'disabled':''}>Print selected (${printSelection.size})</button>
+      </div>
+      <div id="print-table-host">${renderPrintTable(list)}</div>
+    </div>
+  `;
+}
+function renderPrintTable(list){
+  const event = getCurrentEvent();
+  if(list.length===0) return '<p class="muted" style="text-align:center;padding:30px 0;">No attendees to print yet.</p>';
+  const rows = list.slice().reverse().map(a=>{
+    const cc = getCategoryColor(event, a.category);
+    const checked = printSelection.has(a.id) ? 'checked' : '';
+    return `<tr>
+      ${batchMode ? `<td><input type="checkbox" data-print-check data-id="${a.id}" ${checked}></td>` : ''}
+      <td><b>${esc(a.name)}</b><div class="small">${esc(a.email||'—')}</div></td>
+      <td>${esc(a.org||'—')}</td>
+      <td><span class="cat" style="background:${cc.bg};color:${cc.fg};">${esc(a.category)}</span></td>
+      <td style="font-family:var(--font-mono);font-size:0.8rem;">${esc(a.badgeId)}</td>
+      <td>${a.checkedIn?'<span class="pill pill-in">Checked in</span>':'<span class="pill pill-pending">Pending</span>'}${a.printed?'<span class="pill pill-printed">Printed</span>':''}</td>
+      ${!batchMode ? `<td><button class="btn btn-ghost btn-sm" data-action="print-one" data-id="${a.id}">Print</button></td>` : ''}
+    </tr>`;
+  }).join('');
+  return `<table><thead><tr>${batchMode?'<th></th>':''}<th>Attendee</th><th>Organization</th><th>Category</th><th>Badge ID</th><th>Status</th>${!batchMode?'<th>Action</th>':''}</tr></thead><tbody>${rows}</tbody></table>`;
+}
+function bindPrintEvents(){
+  const searchInput = document.getElementById('print-search');
+  function applySearch(){
+    const q = (searchInput.value||'').toLowerCase();
+    const list = eventAttendees().filter(a=> !q || [a.name,a.org,a.email,a.badgeId,a.category].some(v=>(v||'').toLowerCase().includes(q)));
+    document.getElementById('print-table-host').innerHTML = renderPrintTable(list);
+    bindRowActions(); bindCheckboxes();
+  }
+  if(searchInput) searchInput.addEventListener('input', applySearch);
+  const batchToggle = document.getElementById('batch-toggle');
+  if(batchToggle) batchToggle.addEventListener('click', ()=>{ batchMode = !batchMode; printSelection.clear(); render(); });
+  const selAll = document.getElementById('select-all-print');
+  if(selAll) selAll.addEventListener('click', ()=>{ eventAttendees().forEach(a=>printSelection.add(a.id)); render(); });
+  const selNone = document.getElementById('select-none-print');
+  if(selNone) selNone.addEventListener('click', ()=>{ printSelection.clear(); render(); });
+  const selPending = document.getElementById('select-pending-print');
+  if(selPending) selPending.addEventListener('click', ()=>{ printSelection.clear(); eventAttendees().filter(a=>!a.printed).forEach(a=>printSelection.add(a.id)); render(); });
+  const batchPrintBtn = document.getElementById('do-print-batch');
+  if(batchPrintBtn) batchPrintBtn.addEventListener('click', ()=> triggerPrint(Array.from(printSelection)));
+  bindCheckboxes();
+}
+function bindCheckboxes(){
+  document.querySelectorAll('[data-print-check]').forEach(cb=>{
+    cb.addEventListener('change', e=>{
+      const id = e.target.dataset.id;
+      if(e.target.checked) printSelection.add(id); else printSelection.delete(id);
+      const btn = document.getElementById('do-print-batch');
+      if(btn) btn.textContent = `Print selected (${printSelection.size})`;
+    });
+  });
+}
+function triggerPrint(ids){
+  if(ids.length===0){ toast('Select at least one attendee','err'); return; }
+  const zone = document.getElementById('print-zone');
+  zone.innerHTML = ids.map(id=>{ const a = attendees.find(x=>x.id===id); return a ? `<div class="print-badge">${badgeMarkup(a)}</div>` : ''; }).join('');
+  const toUpdate = [];
+  ids.forEach(id=>{
+    const a = attendees.find(x=>x.id===id);
+    if(!a) return;
+    const el = zone.querySelector(`[data-qr-for="${CSS.escape(id)}"]`);
+    renderQrInto(el, a.id);
+    a.printed = true; a.printedAt = new Date().toISOString();
+    toUpdate.push(a);
+  });
+  Promise.all(toUpdate.map(a=>updateAttendeeRemote(a)));
+  setTimeout(()=> window.print(), 150);
+}
+function printOne(id){ triggerPrint([id]); }
+
+/* ================= event delegation ================= */
+function bindTabEvents(){
+  if(currentTab==='events') bindEventsEvents();
+  if(currentTab==='dashboard') bindDashboardEvents();
+  if(currentTab==='prereg') bindPreregEvents();
+  if(currentTab==='onsite') bindOnsiteEvents();
+  if(currentTab==='scan') bindScanEvents();
+  if(currentTab==='print') bindPrintEvents();
+}
+function bindDashboardEvents(){
+  const search = document.getElementById('dash-search');
+  const catFilter = document.getElementById('dash-cat-filter');
+  const statusFilter = document.getElementById('dash-status-filter');
+  function applyFilters(){
+    const q = (search.value||'').toLowerCase();
+    const cat = catFilter.value;
+    const status = statusFilter.value;
+    const filtered = eventAttendees().filter(a=>{
+      const matchesQ = !q || [a.name,a.org,a.email,a.badgeId].some(v=>(v||'').toLowerCase().includes(q));
+      const matchesCat = !cat || a.category===cat;
+      const matchesStatus = !status || (status==='in' ? a.checkedIn : !a.checkedIn);
+      return matchesQ && matchesCat && matchesStatus;
+    });
+    document.getElementById('dash-table-host').innerHTML = renderAttendeeTable(filtered);
+    bindRowActions();
+  }
+  if(search) search.addEventListener('input', applyFilters);
+  if(catFilter) catFilter.addEventListener('change', applyFilters);
+  if(statusFilter) statusFilter.addEventListener('change', applyFilters);
+  bindRowActions();
+}
+function bindRowActions(){
+  document.querySelectorAll('[data-action="toggle-checkin"]').forEach(btn=>{
+    btn.addEventListener('click', async ()=>{
+      const a = attendees.find(x=>x.id===btn.dataset.id);
+      if(!a) return;
+      a.checkedIn = !a.checkedIn;
+      a.checkInTime = a.checkedIn ? new Date().toISOString() : null;
+      await updateAttendeeRemote(a);
+      render();
+    });
+  });
+  document.querySelectorAll('[data-action="print-one"]').forEach(btn=>{
+    btn.addEventListener('click', ()=> printOne(btn.dataset.id));
+  });
+}
+
+/* ================= setup banner (missing config) ================= */
+function setupBanner(){
+  return `
+    <div class="card setup-card">
+      <div class="eyebrow">Almost there</div>
+      <h2>Connect this app to your Supabase project</h2>
+      <p>Open this HTML file in a text editor, find the two lines near the top of the &lt;script&gt; block, and fill them in from your Supabase project's <b>Settings → API</b> page:</p>
+      <ol>
+        <li><code>SUPABASE_URL</code> — your project URL (looks like <code>https://xxxxxxxx.supabase.co</code>)</li>
+        <li><code>SUPABASE_ANON_KEY</code> — the "anon public" API key</li>
+      </ol>
+      <p>Also make sure you've run the schema SQL in the Supabase SQL Editor first (the <code>ksr-onsite-supabase-schema.sql</code> file). Save this HTML file and reopen it once both are set.</p>
+    </div>
+  `;
+}
+
+/* ================= init ================= */
+(async function init(){
+  if(SUPABASE_URL.includes('YOUR_') || SUPABASE_ANON_KEY.includes('YOUR_')){
+    document.getElementById('app-main').innerHTML = setupBanner();
+    setConn(false);
+    return;
+  }
+  sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  await loadEvents();
+  await loadAttendees();
+  try{ currentEventId = localStorage.getItem('ksr_active_event') || null; }catch(e){}
+  if(!events.find(e=>e.id===currentEventId)) currentEventId = events[0]?.id || null;
+  currentTab = events.length ? 'dashboard' : 'events';
+  if(!currentEventId) currentTab = 'events';
+  subscribeRealtime();
+  render();
+})();
+</script>
+</body>
+</html>
